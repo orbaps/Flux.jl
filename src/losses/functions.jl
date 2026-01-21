@@ -487,7 +487,7 @@ function squared_hinge_loss(ŷ, y; agg = mean)
 end
 
 """
-    dice_coeff_loss(ŷ, y; smooth = 1)
+    dice_coeff_loss(ŷ, y; smooth = 1, agg = mean)
 
 Return a loss based on the dice coefficient.
 Used in the [V-Net](https://arxiv.org/abs/1606.04797) image segmentation
@@ -507,15 +507,26 @@ julia> 1 - Flux.dice_coeff_loss(y_pred, 1:3)  # ~ F1 score for image segmentatio
 0.99900760833609
 ```
 """
-function dice_coeff_loss(ŷ, y; smooth = 1)
+function dice_coeff_loss(ŷ, y; smooth = 1, agg = mean)
   s = ofeltype(ŷ, smooth)
   _check_sizes(ŷ, y)
-  # TODO add agg
-  1 - (2 * sum(y .* ŷ) + s) / (sum(y .^ 2) + sum(ŷ .^ 2) + s)
+  dims = 1:ndims(y)-1
+
+  if isempty(dims)
+    intersection = sum(y .* ŷ)
+    union_parts = sum(y .^ 2) + sum(ŷ .^ 2)
+  else
+    intersection = sum(y .* ŷ, dims=dims)
+    union_parts = sum(y .^ 2, dims=dims) .+ sum(ŷ .^ 2, dims=dims)
+  end
+
+  loss = 1 .- (2 .* intersection .+ s) ./ (union_parts .+ s)
+
+  agg(loss)
 end
 
 """
-    tversky_loss(ŷ, y; beta = 0.7)
+    tversky_loss(ŷ, y; beta = 0.7, agg = mean)
 
 Return the [Tversky loss](https://arxiv.org/abs/1706.05721).
 Used with imbalanced data to give more weight to false negatives.
@@ -525,13 +536,23 @@ Calculated as:
     1 - sum(|y .* ŷ| + 1) / (sum(y .* ŷ + (1 - β)*(1 .- y) .* ŷ + β*y .* (1 .- ŷ)) + 1)
 
 """
-function tversky_loss(ŷ, y; beta::Real = 0.7, β = nothing)
+function tversky_loss(ŷ, y; beta::Real = 0.7, β = nothing, agg = mean)
   β = ofeltype(ŷ, beta)
   _check_sizes(ŷ, y)
-  #TODO add agg
-  num = sum(y .* ŷ) + 1
-  den = sum(y .* ŷ + β * (1 .- y) .* ŷ + (1 - β) * y .* (1 .- ŷ)) + 1
-  1 - num / den
+
+  dims = 1:ndims(y)-1
+
+  if isempty(dims)
+    num = sum(y .* ŷ) + 1
+    den = sum(y .* ŷ + β * (1 .- y) .* ŷ + (1 - β) * y .* (1 .- ŷ)) + 1
+  else
+    num = sum(y .* ŷ, dims=dims) .+ 1
+    den = sum(y .* ŷ + β * (1 .- y) .* ŷ + (1 - β) * y .* (1 .- ŷ), dims=dims) .+ 1
+  end
+
+  loss = 1 .- num ./ den
+
+  agg(loss)
 end
 
 """
