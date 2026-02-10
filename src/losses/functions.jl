@@ -511,7 +511,7 @@ function dice_coeff_loss(ŷ, y; smooth = 1)
   s = ofeltype(ŷ, smooth)
   _check_sizes(ŷ, y)
   # TODO add agg
-  1 - (2 * sum(y .* ŷ) + s) / (sum(y .^ 2) + sum(ŷ .^ 2) + s)
+  1 - (2 * mapreduce(*, +, y, ŷ) + s) / (sum(abs2, y) + sum(abs2, ŷ) + s)
 end
 
 """
