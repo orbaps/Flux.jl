@@ -128,21 +128,6 @@ function ClipValue(val)
   ClipGrad(val)
 end
 
-# TODO this friendly error should go in Optimisers.jl.
-# remove after https://github.com/FluxML/Optimisers.jl/pull/181
-function Optimisers.update!(opt::Optimisers.AbstractRule, model, grad)
-  error("""Invalid input to `update!`.
-     `update!(state, model, grad)` needs `state = Flux.setup(opt, model)`.
-    """)
-end
-
-# This exists to solve an ambiguity between the method above & one in layers/basic.jl
-function Optimisers.update!(opt::Optimisers.AbstractRule, model::Chain, grad::Tuple)
-  error("""Invalid input to `update!`.
-     `update!(state, model, grad)` needs `state = Flux.setup(opt, model)`.
-    """)
-end
-
 # From 0.15, Flux.gradient is not Zygote.gradient, but we can add a deprecation path:
 function gradient(f, p::Zygote.Params)
   Base.depwarn("""Implicit gradients such as `gradient(f, ::Params)` are deprecated in Flux!
